@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1a237e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>デコボコ デジタル秘書</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root { --safe-b: env(safe-area-inset-bottom, 0px); --navh: 62px; }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+    background: #eef0f5; color: #2a2a2a; font-size: 15px; line-height: 1.5;
+    max-width: 540px; margin: 0 auto; position: relative; min-height: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* ===== ヘッダー ===== */
+  .header { background: #1a237e; color: white; position: sticky; top: 0; z-index: 50;
+    padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px 10px; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+  .header-top { display: flex; align-items: center; gap: 8px; }
+  .logo { font-weight: bold; font-size: 16px; display:flex; align-items:center; gap:5px; flex:1; }
+  .clock { font-size: 11px; opacity: .8; text-align: right; line-height: 1.35; white-space: nowrap; }
+  .mode-switch { display: flex; background: rgba(255,255,255,.15); border-radius: 22px; padding: 3px; margin-top: 10px; }
+  .mode-btn { flex: 1; padding: 9px 6px; border: none; background: transparent; border-radius: 20px;
+    font-size: 13px; cursor: pointer; color: rgba(255,255,255,.85); font-weight: bold; font-family: inherit; }
+  .mode-btn.active { background: white; color: #1a237e; }
+  .lock-btn { background: rgba(255,255,255,.15); border: none; color: white; border-radius: 20px;
+    padding: 0 14px; font-size: 12px; font-weight: bold; cursor: pointer; white-space: nowrap; font-family: inherit; }
+  .lock-btn.hidden { display: none; }
+
+  /* ===== メイン ===== */
+  .main { padding: 16px 14px calc(var(--navh) + var(--safe-b) + 20px); }
+
+  .page-title { font-size: 21px; font-weight: bold; color: #1a237e; margin-bottom: 3px; display:flex; align-items:center; gap:7px; }
+  .page-sub { font-size: 12.5px; color: #7a7a7a; margin-bottom: 16px; line-height:1.6; }
+  .section-title { font-size: 15px; font-weight: bold; color: #1a237e; margin: 22px 0 11px; padding-bottom: 7px;
+    border-bottom: 2px solid #dfe3f0; display:flex; align-items:center; gap:7px; }
+
+  /* ===== KPIカード ===== */
+  .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-bottom: 8px; }
+  .kpi-card { background: white; border-radius: 12px; padding: 15px; border: 1px solid #e6e8ef; cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+  .kpi-card:active { transform: scale(.98); }
+  .kpi-label { font-size: 12px; color: #777; margin-bottom: 7px; display:flex; align-items:center; gap:5px; }
+  .kpi-num { font-size: 32px; font-weight: bold; color: #1a237e; line-height:1; }
+  .kpi-num span { font-size: 13px; color:#999; font-weight:normal; margin-left:3px; }
+  .kpi-card.alert .kpi-num { color: #d32f2f; }
+
+  /* ===== カード/フォーム ===== */
+  .card { background: white; border-radius: 12px; border: 1px solid #e6e8ef; padding: 16px; margin-bottom: 14px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+  .form-group { margin-bottom: 14px; }
+  .form-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  label { display: block; font-size: 12.5px; font-weight: bold; color: #444; margin-bottom: 6px; }
+  label .req { color: #e53935; font-size: 11px; margin-left: 4px; }
+  input, select, textarea { width: 100%; padding: 12px 12px; border: 1.5px solid #d5d8e2; border-radius: 10px;
+    font-size: 16px; font-family: inherit; background: #fff; color:#222; } /* 16px=iOSズーム防止 */
+  input:focus, select:focus, textarea:focus { outline: none; border-color: #3949ab; box-shadow: 0 0 0 3px rgba(57,73,171,.12); }
+  textarea { resize: vertical; min-height: 84px; line-height:1.6; }
+  .hint { font-size: 11.5px; color: #999; margin-top: 5px; line-height:1.5; }
+
+  /* 種別タイル */
+  .type-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+  .type-tile { border: 2px solid #e2e4ee; border-radius: 12px; padding: 16px 8px; text-align: center; cursor: pointer;
+    font-size: 13px; font-weight: 600; background:#fff; }
+  .type-tile .ti { font-size: 28px; display:block; margin-bottom:5px; }
+  .type-tile:active { transform: scale(.97); }
+  .type-tile.sel { border-color: #3949ab; background: #eaecf9; color: #1a237e; }
+  .ext-block { display: none; background: #fff8e1; border: 1px solid #ffe082; border-radius: 12px; padding: 14px; margin: 4px 0 14px; }
+  .ext-block.show { display: block; }
+
+  /* ボタン */
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding: 14px 18px; border: none;
+    border-radius: 11px; font-size: 15px; font-weight: bold; cursor: pointer; font-family: inherit; width:100%; }
+  .btn:active { opacity:.85; }
+  .btn-primary { background: #ff6f00; color: white; }
+  .btn-ghost { background: #eceef3; color: #555; }
+  .btn-approve { background: #2e7d32; color: white; }
+  .btn-reject { background: #fff; color: #c62828; border: 1.5px solid #ef9a9a; }
+  .btn-cal { background: #1a73e8; color: white; text-decoration:none; }
+  .btn-cal:active { background:#1557b0; }
+  .btn-sm { padding: 10px 14px; font-size: 13.5px; width:auto; }
+  .btn-row { display:flex; gap:10px; }
+  .btn-row .btn { flex:1; }
+
+  /* バッファープレビュー */
+  .buffer-preview { background: #e7f6e8; border: 1px solid #a5d6a7; border-radius: 11px; padding: 13px;
+    font-size: 12.5px; color: #2e7d32; margin: 4px 0 16px; line-height: 1.7; display:none; }
+  .buffer-preview.show { display:block; }
+  .buffer-preview b { color:#1b5e20; }
+  .tl { display:flex; gap:5px; margin-top:9px; flex-wrap:wrap; }
+  .tl-seg { padding:5px 9px; border-radius:6px; font-size:11.5px; white-space:nowrap; }
+  .tl-buf { background:#c8e6c9; color:#2e7d32; }
+  .tl-mtg { background:#3949ab; color:white; }
+  .tl-mov { background:#ffe082; color:#e65100; }
+
+  /* 申請カード */
+  .req-item { border: 1px solid #e6e8ef; border-radius: 12px; padding: 15px; margin-bottom: 12px; background:#fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+  .req-head { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; flex-wrap: wrap; }
+  .req-type-badge { padding: 4px 11px; border-radius: 14px; font-size: 11.5px; font-weight: bold; white-space:nowrap; }
+  .tb-meeting { background:#e3f2fd; color:#1565c0; }
+  .tb-dinner  { background:#fce4ec; color:#c2185b; }
+  .tb-visitor { background:#e8f5e9; color:#2e7d32; }
+  .tb-external{ background:#fff3e0; color:#e65100; }
+  .req-subject { font-size: 15px; font-weight: bold; color:#222; flex:1 1 100%; order:3; }
+  .req-meta { font-size: 12.5px; color: #666; line-height: 2; }
+  .req-meta b { color:#333; }
+  .req-detail { background:#f7f8fb; border-radius:9px; padding:10px 12px; font-size:12.5px; color:#555;
+    margin-top:9px; white-space:pre-wrap; line-height:1.7; }
+  .status-badge { padding: 4px 11px; border-radius: 14px; font-size: 11.5px; font-weight: bold; white-space:nowrap; margin-left:auto; }
+  .st-pending  { background: #fff3e0; color: #e65100; }
+  .st-approved { background: #e8f5e9; color: #2e7d32; }
+  .st-rejected { background: #ffebee; color: #c62828; }
+  .st-done     { background: #e8eaf6; color: #3949ab; }
+  .req-actions { display: flex; gap: 9px; margin-top: 13px; flex-wrap:wrap; }
+  .req-actions .btn { flex:1; min-width: 120px; }
+
+  .empty { text-align: center; padding: 36px 16px; color: #aaa; font-size: 13px; }
+
+  /* 請求書（モバイル＝カード） */
+  .inv-card { background:#fff; border:1px solid #e6e8ef; border-radius:12px; padding:14px; margin-bottom:11px;
+    box-shadow:0 1px 3px rgba(0,0,0,.04); }
+  .inv-top { display:flex; align-items:center; gap:8px; margin-bottom:7px; }
+  .inv-vendor { font-weight:bold; font-size:15px; flex:1; }
+  .inv-amount { font-size:20px; font-weight:bold; color:#1a237e; margin:4px 0; }
+  .inv-meta { font-size:12.5px; color:#666; line-height:1.8; }
+  .inv-warn { color:#c62828; font-size:12px; margin-top:3px; }
+
+  /* ===== 下部タブバー ===== */
+  .tabbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 540px;
+    background: #ffffff; border-top: 1px solid #e2e4ee; display: flex; z-index: 60;
+    padding-bottom: var(--safe-b); box-shadow: 0 -2px 12px rgba(0,0,0,.06); }
+  .tab { flex: 1; border: none; background: none; padding: 8px 2px 7px; cursor: pointer; position: relative;
+    display:flex; flex-direction:column; align-items:center; gap:2px; font-family: inherit; color:#9098a8; }
+  .tab .tab-ico { font-size: 21px; line-height:1; }
+  .tab .tab-lbl { font-size: 10px; font-weight: bold; }
+  .tab.active { color:#3949ab; }
+  .tab.active .tab-ico { transform: translateY(-1px); }
+  .tab-badge { position:absolute; top:4px; right: calc(50% - 20px); background:#e53935; color:white;
+    font-size:10px; font-weight:bold; min-width:17px; height:17px; line-height:17px; border-radius:9px; padding:0 4px; }
+  .tab-badge.zero { display:none; }
+
+  /* トースト */
+  .toast { position: fixed; bottom: calc(var(--navh) + var(--safe-b) + 16px); left: 50%;
+    transform: translateX(-50%) translateY(80px); background: #2e7d32; color: white; padding: 12px 22px;
+    border-radius: 24px; font-size: 13.5px; box-shadow: 0 4px 16px rgba(0,0,0,.25); opacity: 0;
+    transition: all .3s; z-index: 200; max-width: 90%; text-align:center; }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+  /* パスワードダイアログ */
+  .pw-overlay { display:none; position:fixed; inset:0; background:rgba(26,35,126,.5); z-index:300;
+    align-items:center; justify-content:center; padding:24px; }
+  .pw-overlay.show { display:flex; }
+  .pw-box { background:white; border-radius:18px; padding:30px 24px; width:100%; max-width:320px; text-align:center;
+    box-shadow:0 12px 40px rgba(0,0,0,.3); }
+  .pw-icon { font-size:40px; margin-bottom:6px; }
+  .pw-title { font-size:18px; font-weight:bold; color:#1a237e; margin-bottom:4px; }
+  .pw-sub { font-size:12.5px; color:#888; margin-bottom:18px; }
+  .pw-box input { text-align:center; letter-spacing:3px; }
+  .pw-error { display:none; color:#c62828; font-size:12.5px; margin-top:9px; font-weight:bold; }
+  .pw-actions { display:flex; gap:10px; margin-top:18px; }
+  .pw-actions .btn { flex:1; }
+
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+
+<!-- ヘッダー -->
+<div class="header">
+  <div class="header-top">
+    <div class="logo">🤖 デジタル秘書</div>
+    <button class="lock-btn hidden" id="lock-btn" onclick="lockCeo()">🔒 ロック</button>
+    <div class="clock" id="clock"></div>
+  </div>
+  <div class="mode-switch">
+    <button class="mode-btn active" id="mode-staff" onclick="setMode('staff')">🧑‍💼 社員モード</button>
+    <button class="mode-btn" id="mode-ceo" onclick="setMode('ceo')">👔 社長モード</button>
+  </div>
+</div>
+
+<!-- メイン -->
+<div class="main" id="main"></div>
+
+<!-- 下部タブバー -->
+<div class="tabbar" id="tabbar"></div>
+
+<!-- パスワードダイアログ -->
+<div class="pw-overlay" id="pw-modal">
+  <div class="pw-box">
+    <div class="pw-icon">🔒</div>
+    <div class="pw-title">社長モード ログイン</div>
+    <div class="pw-sub">パスワードを入力してください</div>
+    <input type="password" id="pw-input" inputmode="text" placeholder="パスワード" autocomplete="off"
+      onkeydown="if(event.key==='Enter')submitPw()">
+    <div class="pw-error" id="pw-error">パスワードが違います</div>
+    <div class="pw-actions">
+      <button class="btn btn-ghost" onclick="closePwModal()">キャンセル</button>
+      <button class="btn btn-primary" onclick="submitPw()">ログイン</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// =====================================================================
+//  デコボコ デジタル秘書（モバイル版）─ 単一ファイル / localStorage 永続化
+// =====================================================================
+
+const STORE_KEY = 'dekoboko_secretary_v1';
+const CEO_NAME = '松井';
+
+// ▼▼▼ 社長モードのパスワード（ここを書き換えてください） ▼▼▼
+const CEO_PASSWORD = 'happy0701';
+// ▲▲▲ 変更後はファイルを保存して再読み込みするだけで反映されます ▲▲▲
+
+// ---- 種別定義（バッファー初期値・色） -------------------------------
+const TYPES = {
+  meeting:  { label:'会議',          icon:'📅', badge:'tb-meeting',  bufBefore:10, bufAfter:10, external:false },
+  dinner:   { label:'会食',          icon:'🍽️', badge:'tb-dinner',   bufBefore:30, bufAfter:30, external:true  },
+  visitor:  { label:'来客との会議',  icon:'🤝', badge:'tb-visitor',  bufBefore:15, bufAfter:15, external:false },
+  external: { label:'外部とのMTG',   icon:'🚃', badge:'tb-external', bufBefore:15, bufAfter:15, external:true  },
+};
+
+// ---- 初期サンプルデータ ---------------------------------------------
+function seedData() {
+  return {
+    schedules: [
+      { id: id(), kind:'schedule', type:'visitor', subject:'A社 業務提携の打ち合わせ', applicant:'佐藤（営業）',
+        date:'2026-06-18', start:'14:00', end:'15:00', place:'本社 第1会議室',
+        attendees:'A社 田中部長、佐藤、松井', bufBefore:15, bufAfter:15,
+        travelOneWay:0, destination:'',
+        detail:'A社との業務提携に関する初回打ち合わせ。\n・提携スキームの方向性確認\n・NDA締結の進め方\n・次回までの宿題整理', note:'', status:'pending', createdAt:'2026-06-16 09:12' },
+      { id: id(), kind:'schedule', type:'external', subject:'B銀行 融資面談', applicant:'松井',
+        date:'2026-06-19', start:'11:00', end:'12:00', place:'B銀行 本店',
+        attendees:'B銀行 支店長、松井', bufBefore:15, bufAfter:15,
+        travelOneWay:40, destination:'東京都中央区 B銀行本店',
+        detail:'運転資金の追加融資に関する面談。決算資料・事業計画を持参。', note:'', status:'pending', createdAt:'2026-06-16 10:05' },
+    ],
+    documents: [
+      { id: id(), kind:'document', name:'取締役会 説明資料（Q2業績）', applicant:'高橋（管理）',
+        dueDate:'2026-06-20', purpose:'6/22 取締役会での業績報告に使用',
+        detail:'Q2の売上・利益・主要KPIをまとめたスライド10枚程度。前年同期比つき。', status:'pending', createdAt:'2026-06-16 08:40' },
+    ],
+    workflows: [
+      { id: id(), kind:'workflow', title:'A社向け業務委託契約書 捺印', requester:'佐藤（営業）',
+        type:'捺印申請', dueDate:'2026-06-17', waitingDays:2, status:'pending' },
+      { id: id(), kind:'workflow', title:'6月分 経費精算の承認', requester:'高橋（管理）',
+        type:'ワークフロー承認', dueDate:'2026-06-18', waitingDays:1, status:'pending' },
+      { id: id(), kind:'workflow', title:'採用オファーレター 署名', requester:'人事',
+        type:'捺印申請', dueDate:'2026-06-16', waitingDays:3, status:'pending' },
+    ],
+    invoices: [
+      { id: id(), kind:'invoice', vendor:'クラウドサーバー C社', amount:132000, dueDate:'2026-06-25',
+        item:'6月分 インフラ利用料', status:'unconfirmed' },
+      { id: id(), kind:'invoice', vendor:'デザイン外注 D氏', amount:88000, dueDate:'2026-06-20',
+        item:'LPデザイン制作費', status:'unconfirmed' },
+      { id: id(), kind:'invoice', vendor:'弁護士 E事務所', amount:55000, dueDate:'2026-06-30',
+        item:'顧問料（6月）', status:'flagged', note:'契約と金額が一致するか要確認' },
+      { id: id(), kind:'invoice', vendor:'清掃 F社', amount:33000, dueDate:'2026-06-15',
+        item:'オフィス清掃（5月分）', status:'confirmed' },
+    ],
+  };
+}
+
+// ---- ストア ---------------------------------------------------------
+let DB = load();
+let MODE = 'staff';
+let NAV = 'dashboard';
+let curType = 'meeting';
+
+function load() {
+  try { const raw = localStorage.getItem(STORE_KEY); if (raw) return JSON.parse(raw); }
+  catch(e) { console.warn(e); }
+  const d = seedData(); save(d); return d;
+}
+function save(d) { localStorage.setItem(STORE_KEY, JSON.stringify(d || DB)); }
+let _seq = 0;
+function id() { return 'x' + (_seq++).toString(36) + Math.floor(performance.now()).toString(36); }
+
+// ---- ナビ定義 -------------------------------------------------------
+const NAVS = [
+  { key:'dashboard', icon:'🏠', label:'ホーム' },
+  { key:'schedule',  icon:'📅', label:'予定' },
+  { key:'document',  icon:'📄', label:'資料' },
+  { key:'workflow',  icon:'🖋️', label:'捺印' },
+  { key:'invoice',   icon:'🧾', label:'請求書' },
+];
+
+function pendingCounts() {
+  return {
+    schedule: DB.schedules.filter(s=>s.status==='pending').length,
+    document: DB.documents.filter(d=>d.status==='pending').length,
+    workflow: DB.workflows.filter(w=>w.status==='pending').length,
+    invoice:  DB.invoices.filter(i=>i.status==='unconfirmed' || i.status==='flagged').length,
+  };
+}
+
+// =====================================================================
+//  モード・ナビ
+// =====================================================================
+let ceoAuthed = sessionStorage.getItem('dekoboko_ceo_authed') === '1';
+
+function applyMode(m){
+  MODE=m;
+  document.getElementById('mode-staff').classList.toggle('active', m==='staff');
+  document.getElementById('mode-ceo').classList.toggle('active', m==='ceo');
+  document.getElementById('lock-btn').classList.toggle('hidden', m!=='ceo');
+  render();
+}
+function setMode(m){ if(m==='ceo' && !ceoAuthed){ openPwModal(); return; } applyMode(m); }
+
+function openPwModal(){
+  document.getElementById('pw-input').value='';
+  document.getElementById('pw-error').style.display='none';
+  document.getElementById('pw-modal').classList.add('show');
+  setTimeout(()=>document.getElementById('pw-input').focus(),50);
+}
+function closePwModal(){ document.getElementById('pw-modal').classList.remove('show'); }
+function submitPw(){
+  const v=document.getElementById('pw-input').value;
+  if(v===CEO_PASSWORD){
+    ceoAuthed=true; sessionStorage.setItem('dekoboko_ceo_authed','1');
+    closePwModal(); applyMode('ceo'); toast('🔓 社長モードに切り替えました');
+  } else {
+    document.getElementById('pw-error').style.display='block';
+    document.getElementById('pw-input').value=''; document.getElementById('pw-input').focus();
+  }
+}
+function lockCeo(){ ceoAuthed=false; sessionStorage.removeItem('dekoboko_ceo_authed'); applyMode('staff'); toast('🔒 社長モードをロックしました'); }
+
+function setNav(k){ NAV=k; window.scrollTo(0,0); render(); }
+
+function renderTabbar(){
+  const c = pendingCounts();
+  document.getElementById('tabbar').innerHTML = NAVS.map(n=>{
+    const badge = (n.key!=='dashboard') ? (c[n.key]||0) : 0;
+    return `<button class="tab ${NAV===n.key?'active':''}" onclick="setNav('${n.key}')">
+      ${n.key!=='dashboard'?`<span class="tab-badge ${badge===0?'zero':''}">${badge}</span>`:''}
+      <span class="tab-ico">${n.icon}</span><span class="tab-lbl">${n.label}</span>
+    </button>`;
+  }).join('');
+}
+
+function render() {
+  renderTabbar();
+  const m = document.getElementById('main');
+  if (NAV==='dashboard') m.innerHTML = viewDashboard();
+  else if (NAV==='schedule') m.innerHTML = viewSchedule();
+  else if (NAV==='document') m.innerHTML = viewDocument();
+  else if (NAV==='workflow') m.innerHTML = viewWorkflow();
+  else if (NAV==='invoice') m.innerHTML = viewInvoice();
+  if (NAV==='schedule' && MODE==='staff') { selectType(curType); updateBufferPreview(); }
+}
+
+// =====================================================================
+//  ダッシュボード
+// =====================================================================
+function viewDashboard() {
+  const c = pendingCounts();
+  const appr = DB.schedules.filter(s=>s.status==='approved').sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
+  const greeting = MODE==='ceo' ? `おはようございます、${CEO_NAME}社長。本日の確認事項です。` : 'こんにちは。下のメニューから申請できます。';
+  return `
+    <div class="page-title">🏠 ホーム</div>
+    <div class="page-sub">${greeting}</div>
+    <div class="kpi-grid">
+      <div class="kpi-card ${c.schedule?'alert':''}" onclick="setNav('schedule')">
+        <div class="kpi-label">📅 承認待ちの予定</div><div class="kpi-num">${c.schedule}<span>件</span></div></div>
+      <div class="kpi-card ${c.document?'alert':''}" onclick="setNav('document')">
+        <div class="kpi-label">📄 資料作成の依頼</div><div class="kpi-num">${c.document}<span>件</span></div></div>
+      <div class="kpi-card ${c.workflow?'alert':''}" onclick="setNav('workflow')">
+        <div class="kpi-label">🖋️ 捺印・承認待ち</div><div class="kpi-num">${c.workflow}<span>件</span></div></div>
+      <div class="kpi-card ${c.invoice?'alert':''}" onclick="setNav('invoice')">
+        <div class="kpi-label">🧾 未確認の請求書</div><div class="kpi-num">${c.invoice}<span>件</span></div></div>
+    </div>
+
+    ${MODE==='ceo' ? ceoTodo() : ''}
+
+    <div class="section-title">📌 承認済みの予定</div>
+    ${appr.length? appr.map(scheduleRowCompact).join('') : '<div class="card"><div class="empty">承認済みの予定はまだありません。</div></div>'}
+  `;
+}
+
+function ceoTodo(){
+  const items=[];
+  DB.workflows.filter(w=>w.status==='pending').forEach(w=>{
+    const overdue = w.dueDate < today();
+    items.push(`<li style="margin-bottom:8px;">${overdue?'🔴':'🟠'} <b>${w.type}</b>：${esc(w.title)}（${esc(w.requester)}）<br><span style="color:#888;">期限 ${w.dueDate}${overdue?' — <b style="color:#c62828;">期限超過</b>':''}</span></li>`);
+  });
+  DB.invoices.filter(i=>i.status==='flagged').forEach(i=>{
+    items.push(`<li style="margin-bottom:8px;">🟠 <b>要確認の請求書</b>：${esc(i.vendor)} ¥${i.amount.toLocaleString()}<br><span style="color:#888;">${esc(i.note||'')}</span></li>`);
+  });
+  if(!items.length) return '';
+  return `<div class="section-title">⏰ 秘書からの催促</div>
+    <div class="card" style="background:#fff8e1;border-color:#ffe082;">
+      <ul style="list-style:none;font-size:13px;line-height:1.6;">${items.join('')}</ul>
+    </div>`;
+}
+
+function scheduleRowCompact(s){
+  const t=TYPES[s.type];
+  return `<div class="req-item">
+    <div class="req-head">
+      <span class="req-type-badge ${t.badge}">${t.icon} ${t.label}</span>
+      <span class="status-badge st-approved">承認済</span>
+      <span class="req-subject">${esc(s.subject)}</span>
+    </div>
+    <div class="req-meta">📆 ${s.date} ${s.start}〜${s.end}<br>📍 ${esc(s.place||'未定')}<br>🛡️ 確保枠：<b>${fromMin(blockMins(s).startBlock)}〜${fromMin(blockMins(s).endBlock)}</b></div>
+    ${MODE==='ceo' ? `<div class="req-actions">${gcalButton(s)}</div>` : ''}
+  </div>`;
+}
+
+// =====================================================================
+//  スケジュール調整
+// =====================================================================
+function viewSchedule() {
+  if (MODE==='staff') return scheduleForm() + scheduleListStaff();
+  return scheduleApproval();
+}
+
+function scheduleForm() {
+  return `
+  <div class="page-title">📅 予定の申請</div>
+  <div class="page-sub">種別を選び、内容をすべて記載してください。バッファー（前後の余裕）は自動で確保されます。</div>
+  <div class="card">
+    <label>① 種別を選択<span class="req">必須</span></label>
+    <div class="type-tiles" id="type-tiles">
+      ${Object.entries(TYPES).map(([k,t])=>`
+        <div class="type-tile" data-type="${k}" onclick="selectType('${k}')">
+          <span class="ti">${t.icon}</span>${t.label}</div>`).join('')}
+    </div>
+    <div class="hint" id="type-hint"></div>
+
+    <div class="ext-block" id="ext-block">
+      <label>🚃 移動時間（外部の場合は必須）<span class="req">必須</span></label>
+      <div class="form-group">
+        <input type="number" id="f-travel" min="0" step="5" value="30" inputmode="numeric" oninput="updateBufferPreview()">
+        <div class="hint">片道の移動時間（分）。往復ぶんを自動で前後に確保します。</div>
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <input type="text" id="f-dest" placeholder="移動先・訪問先（例：東京都中央区 ○○ビル）">
+      </div>
+    </div>
+
+    <div class="form-group"><label>件名<span class="req">必須</span></label>
+      <input type="text" id="f-subject" placeholder="例）A社との業務提携 打ち合わせ"></div>
+    <div class="form-group"><label>申請者<span class="req">必須</span></label>
+      <input type="text" id="f-applicant" placeholder="例）佐藤（営業）"></div>
+    <div class="form-group"><label>希望日<span class="req">必須</span></label>
+      <input type="date" id="f-date" value="${today()}" oninput="updateBufferPreview()"></div>
+    <div class="form-2">
+      <div class="form-group"><label>開始<span class="req">必須</span></label>
+        <input type="time" id="f-start" value="14:00" oninput="updateBufferPreview()"></div>
+      <div class="form-group"><label>終了<span class="req">必須</span></label>
+        <input type="time" id="f-end" value="15:00" oninput="updateBufferPreview()"></div>
+    </div>
+    <div class="form-group"><label>場所</label>
+      <input type="text" id="f-place" placeholder="例）本社 第1会議室"></div>
+    <div class="form-group"><label>参加者・相手先</label>
+      <input type="text" id="f-attendees" placeholder="例）A社 田中部長、松井"></div>
+    <div class="form-2">
+      <div class="form-group"><label>バッファー前（分）</label>
+        <input type="number" id="f-bufBefore" min="0" step="5" value="10" inputmode="numeric" oninput="updateBufferPreview()"></div>
+      <div class="form-group"><label>バッファー後（分）</label>
+        <input type="number" id="f-bufAfter" min="0" step="5" value="10" inputmode="numeric" oninput="updateBufferPreview()"></div>
+    </div>
+    <div class="form-group"><label>内容詳細（どのような内容か全て記載）<span class="req">必須</span></label>
+      <textarea id="f-detail" placeholder="目的・議題・決めたいこと・持ち物などを具体的に記載してください。"></textarea></div>
+    <div class="form-group"><label>備考</label>
+      <input type="text" id="f-note" placeholder="任意"></div>
+
+    <div class="buffer-preview" id="buffer-preview"></div>
+
+    <div class="btn-row">
+      <button class="btn btn-ghost" onclick="render()">クリア</button>
+      <button class="btn btn-primary" onclick="submitSchedule()">申請する</button>
+    </div>
+  </div>`;
+}
+
+function selectType(k){
+  curType=k;
+  document.querySelectorAll('.type-tile').forEach(el=>el.classList.toggle('sel', el.dataset.type===k));
+  const t=TYPES[k];
+  const ext=document.getElementById('ext-block'); if(ext) ext.classList.toggle('show', t.external);
+  const bb=document.getElementById('f-bufBefore'), ba=document.getElementById('f-bufAfter');
+  if(bb) bb.value=t.bufBefore; if(ba) ba.value=t.bufAfter;
+  const hint=document.getElementById('type-hint');
+  if(hint){
+    const msg={ meeting:'社内会議。前後に短いバッファーを確保します。',
+      dinner:'会食。移動と前後の余裕を多めに確保します。',
+      visitor:'来客対応。準備とお見送りの時間を確保します。',
+      external:'外部訪問。往復の移動時間とバッファーを確保します。'}[k];
+    hint.textContent='💡 '+msg;
+  }
+  updateBufferPreview();
+}
+
+function toMin(t){ const [h,m]=t.split(':').map(Number); return h*60+m; }
+function fromMin(x){ x=((x%1440)+1440)%1440; return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0'); }
+function blockMins(s){
+  const t=TYPES[s.type];
+  const travel = (t.external? (Number(s.travelOneWay)||0) : 0);
+  return { startBlock: toMin(s.start)-(Number(s.bufBefore)||0)-travel,
+           endBlock:   toMin(s.end)+(Number(s.bufAfter)||0)+travel, travel };
+}
+
+function updateBufferPreview(){
+  const pv=document.getElementById('buffer-preview'); if(!pv) return;
+  const start=val('f-start'), end=val('f-end');
+  if(!start||!end){ pv.classList.remove('show'); return; }
+  const t=TYPES[curType];
+  const travel = t.external ? (Number(val('f-travel'))||0) : 0;
+  const bb=Number(val('f-bufBefore'))||0, ba=Number(val('f-bufAfter'))||0;
+  const sBlock = toMin(start)-bb-travel, eBlock=toMin(end)+ba+travel;
+  let segs='';
+  if(travel) segs+=`<span class="tl-seg tl-mov">🚃 移動 ${travel}分</span>`;
+  if(bb) segs+=`<span class="tl-seg tl-buf">⏳ 前 ${bb}分</span>`;
+  segs+=`<span class="tl-seg tl-mtg">${t.icon} 本番 ${start}〜${end}</span>`;
+  if(ba) segs+=`<span class="tl-seg tl-buf">⏳ 後 ${ba}分</span>`;
+  if(travel) segs+=`<span class="tl-seg tl-mov">🚃 移動 ${travel}分</span>`;
+  pv.innerHTML=`🛡️ カレンダーに確保される枠：<b>${fromMin(sBlock)} 〜 ${fromMin(eBlock)}</b>（合計 ${eBlock-sBlock}分）<div class="tl">${segs}</div>`;
+  pv.classList.add('show');
+}
+
+function submitSchedule(){
+  const t=TYPES[curType];
+  const o={ id:id(), kind:'schedule', type:curType,
+    subject:val('f-subject').trim(), applicant:val('f-applicant').trim(),
+    date:val('f-date'), start:val('f-start'), end:val('f-end'),
+    place:val('f-place').trim(), attendees:val('f-attendees').trim(),
+    bufBefore:Number(val('f-bufBefore'))||0, bufAfter:Number(val('f-bufAfter'))||0,
+    travelOneWay: t.external?(Number(val('f-travel'))||0):0,
+    destination: t.external?val('f-dest').trim():'',
+    detail:val('f-detail').trim(), note:val('f-note').trim(),
+    status:'pending', createdAt: nowStr() };
+  if(!o.subject||!o.applicant||!o.date||!o.start||!o.end){ toast('必須項目を入力してください','err'); return; }
+  if(!o.detail){ toast('内容詳細を記載してください','err'); return; }
+  if(toMin(o.end)<=toMin(o.start)){ toast('終了は開始より後にしてください','err'); return; }
+  if(t.external && !o.travelOneWay){ toast('外部の場合は移動時間を入力してください','err'); return; }
+  DB.schedules.unshift(o); save();
+  toast('✅ 申請しました。社長の承認をお待ちください。');
+  render();
+}
+
+function scheduleListStaff(){
+  return `<div class="section-title">📋 申請した予定</div>
+    ${DB.schedules.length? DB.schedules.map(scheduleCard).join('') : '<div class="card"><div class="empty">まだ申請はありません。</div></div>'}`;
+}
+
+function scheduleApproval(){
+  const pending=DB.schedules.filter(s=>s.status==='pending');
+  const done=DB.schedules.filter(s=>s.status!=='pending');
+  return `<div class="page-title">📅 スケジュール承認</div>
+    <div class="page-sub">承認するとGoogleカレンダー登録ボタンが出ます（バッファー・移動込みの確保枠で登録）。</div>
+    <div class="section-title">⏳ 承認待ち（${pending.length}件）</div>
+    ${pending.length? pending.map(scheduleCard).join('') : '<div class="card"><div class="empty">承認待ちはありません。</div></div>'}
+    <div class="section-title">📚 処理済み</div>
+    ${done.length? done.map(scheduleCard).join('') : '<div class="card"><div class="empty">なし</div></div>'}`;
+}
+
+function scheduleCard(s){
+  const t=TYPES[s.type];
+  const stMap={pending:['st-pending','承認待ち'],approved:['st-approved','承認済'],rejected:['st-rejected','却下']};
+  const st=stMap[s.status];
+  const b=blockMins(s);
+  return `<div class="req-item">
+    <div class="req-head">
+      <span class="req-type-badge ${t.badge}">${t.icon} ${t.label}</span>
+      <span class="status-badge ${st[0]}">${st[1]}</span>
+      <span class="req-subject">${esc(s.subject)}</span>
+    </div>
+    <div class="req-meta">
+      📆 <b>${s.date} ${s.start}〜${s.end}</b><br>
+      📍 ${esc(s.place||'未定')}<br>
+      👤 ${esc(s.applicant)}${s.attendees?'<br>👥 '+esc(s.attendees):''}<br>
+      ${t.external?`🚃 移動：片道${s.travelOneWay}分（往復${s.travelOneWay*2}分）${s.destination?'<br>📍 '+esc(s.destination):''}<br>`:''}
+      🛡️ 確保枠：<b>${fromMin(b.startBlock)}〜${fromMin(b.endBlock)}</b>（前${s.bufBefore}/後${s.bufAfter}分${b.travel?'＋移動':''}）
+    </div>
+    ${s.detail?`<div class="req-detail">📝 ${esc(s.detail)}</div>`:''}
+    ${s.note?`<div class="req-meta" style="margin-top:5px;">備考：${esc(s.note)}</div>`:''}
+    ${s.status==='rejected'&&s.rejectReason?`<div class="req-meta" style="color:#c62828;margin-top:5px;">却下理由：${esc(s.rejectReason)}</div>`:''}
+    <div class="req-actions">
+      ${MODE==='ceo' && s.status==='pending' ? `
+        <button class="btn btn-approve btn-sm" onclick="approveSchedule('${s.id}')">✓ 承認</button>
+        <button class="btn btn-reject btn-sm" onclick="rejectSchedule('${s.id}')">却下</button>` : ''}
+      ${MODE==='ceo' && s.status==='approved' ? gcalButton(s) : ''}
+    </div>
+  </div>`;
+}
+
+function approveSchedule(sid){ const s=DB.schedules.find(x=>x.id===sid); if(!s)return; s.status='approved'; save(); toast('✅ 承認しました'); render(); }
+function rejectSchedule(sid){ const r=prompt('却下理由（任意）',''); if(r===null)return; const s=DB.schedules.find(x=>x.id===sid); if(!s)return; s.status='rejected'; s.rejectReason=r; save(); toast('却下しました'); render(); }
+
+function gcalButton(s){
+  const b=blockMins(s); const t=TYPES[s.type];
+  const startDt = s.date.replace(/-/g,'') + 'T' + fromMin(b.startBlock).replace(':','') + '00';
+  const endDt   = s.date.replace(/-/g,'') + 'T' + fromMin(b.endBlock).replace(':','') + '00';
+  const title = encodeURIComponent(`【${t.label}】${s.subject}`);
+  const details = encodeURIComponent(
+    `本番：${s.start}〜${s.end}\n` + (s.attendees?`参加者：${s.attendees}\n`:'') +
+    (t.external?`移動：片道${s.travelOneWay}分（往復込みで確保）\n`:'') +
+    `バッファー：前${s.bufBefore}分／後${s.bufAfter}分\n` + (s.detail?`\n${s.detail}\n`:'') +
+    `\n— デコボコ デジタル秘書より自動作成`);
+  const loc = encodeURIComponent(s.place || s.destination || '');
+  const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${startDt}/${endDt}&details=${details}&location=${loc}&ctz=Asia/Tokyo`;
+  return `<a class="btn btn-cal btn-sm" href="${url}" target="_blank" rel="noopener">📆 カレンダーに追加</a>`;
+}
+
+// =====================================================================
+//  書類・資料作成
+// =====================================================================
+function viewDocument(){ return MODE==='staff' ? docForm()+docListStaff() : docApproval(); }
+function docForm(){
+  return `<div class="page-title">📄 資料の作成依頼</div>
+  <div class="page-sub">「いつまでに」「何に使うか」を必ず記載してください。</div>
+  <div class="card">
+    <div class="form-group"><label>書類・資料名<span class="req">必須</span></label>
+      <input type="text" id="d-name" placeholder="例）取締役会 説明資料"></div>
+    <div class="form-group"><label>申請者<span class="req">必須</span></label>
+      <input type="text" id="d-applicant" placeholder="例）高橋（管理）"></div>
+    <div class="form-group"><label>いつまでに（期日）<span class="req">必須</span></label>
+      <input type="date" id="d-due" value="${today()}"></div>
+    <div class="form-group"><label>何に使うか（用途）<span class="req">必須</span></label>
+      <input type="text" id="d-purpose" placeholder="例）6/22 取締役会での報告に使用"></div>
+    <div class="form-group"><label>詳細・要件</label>
+      <textarea id="d-detail" placeholder="ページ数、含めたい内容、フォーマットなど"></textarea></div>
+    <button class="btn btn-primary" onclick="submitDoc()">依頼する</button>
+  </div>`;
+}
+function submitDoc(){
+  const o={id:id(),kind:'document',name:val('d-name').trim(),applicant:val('d-applicant').trim(),
+    dueDate:val('d-due'),purpose:val('d-purpose').trim(),detail:val('d-detail').trim(),status:'pending',createdAt:nowStr()};
+  if(!o.name||!o.applicant||!o.dueDate||!o.purpose){ toast('必須項目を入力してください','err'); return; }
+  DB.documents.unshift(o); save(); toast('✅ 資料作成を依頼しました'); render();
+}
+function docListStaff(){
+  return `<div class="section-title">📋 依頼した資料</div>
+    ${DB.documents.length?DB.documents.map(docCard).join(''):'<div class="card"><div class="empty">依頼はありません。</div></div>'}`;
+}
+function docApproval(){
+  const pending=DB.documents.filter(d=>d.status==='pending');
+  const done=DB.documents.filter(d=>d.status!=='pending');
+  return `<div class="page-title">📄 資料作成の依頼</div>
+    <div class="page-sub">対応状況を更新できます。</div>
+    <div class="section-title">⏳ 未対応（${pending.length}件）</div>
+    ${pending.length?pending.map(docCard).join(''):'<div class="card"><div class="empty">未対応はありません。</div></div>'}
+    <div class="section-title">✅ 対応済み</div>
+    ${done.length?done.map(docCard).join(''):'<div class="card"><div class="empty">なし</div></div>'}`;
+}
+function docCard(d){
+  const overdue = d.status==='pending' && d.dueDate<today();
+  const stMap={pending:['st-pending','未対応'],doing:['st-pending','作成中'],done:['st-done','完了']};
+  const st=stMap[d.status]||stMap.pending;
+  return `<div class="req-item">
+    <div class="req-head">
+      <span class="req-type-badge tb-meeting">📄 資料</span>
+      <span class="status-badge ${st[0]}">${st[1]}</span>
+      <span class="req-subject">${esc(d.name)}</span>
+    </div>
+    <div class="req-meta">
+      🗓️ 期日：<b>${d.dueDate}</b>${overdue?' <b style="color:#c62828;">期限超過</b>':''}<br>
+      🎯 用途：${esc(d.purpose)}<br>
+      👤 依頼者：${esc(d.applicant)}</div>
+    ${d.detail?`<div class="req-detail">📝 ${esc(d.detail)}</div>`:''}
+    ${MODE==='ceo'?`<div class="req-actions">
+      ${d.status!=='doing'?`<button class="btn btn-ghost btn-sm" onclick="setDocStatus('${d.id}','doing')">作成中にする</button>`:''}
+      ${d.status!=='done'?`<button class="btn btn-approve btn-sm" onclick="setDocStatus('${d.id}','done')">✓ 完了</button>`:''}
+    </div>`:''}
+  </div>`;
+}
+function setDocStatus(did,st){ const d=DB.documents.find(x=>x.id===did); if(!d)return; d.status=st; save(); toast('更新しました'); render(); }
+
+// =====================================================================
+//  ワークフロー・捺印
+// =====================================================================
+function viewWorkflow(){
+  const pending=DB.workflows.filter(w=>w.status==='pending');
+  const done=DB.workflows.filter(w=>w.status!=='pending');
+  const addBtn = MODE==='staff' ? `<button class="btn btn-primary" onclick="addWorkflow()" style="margin-bottom:14px;">＋ 捺印・承認を依頼</button>` : '';
+  return `<div class="page-title">🖋️ ワークフロー・捺印</div>
+    <div class="page-sub">${MODE==='ceo'?'社長の承認・捺印が必要な案件です。期限を見て秘書が催促します。':'社長の捺印・承認が必要な案件を依頼できます。'}</div>
+    ${addBtn}
+    <div class="section-title">⏳ 待ち（${pending.length}件）</div>
+    ${pending.length?pending.map(wfCard).join(''):'<div class="card"><div class="empty">待ち案件はありません。</div></div>'}
+    <div class="section-title">✅ 処理済み</div>
+    ${done.length?done.map(wfCard).join(''):'<div class="card"><div class="empty">なし</div></div>'}`;
+}
+function wfCard(w){
+  const overdue = w.status==='pending' && w.dueDate<today();
+  const urgent = w.status==='pending' && (overdue || w.waitingDays>=2);
+  return `<div class="req-item" ${urgent?'style="border-color:#ef9a9a;background:#fff8f8;"':''}>
+    <div class="req-head">
+      <span class="req-type-badge ${w.type==='捺印申請'?'tb-external':'tb-visitor'}">${w.type==='捺印申請'?'🖋️':'✅'} ${w.type}</span>
+      <span class="status-badge ${w.status==='done'?'st-done':'st-pending'}">${w.status==='done'?'処理済':'待ち'}</span>
+      <span class="req-subject">${esc(w.title)}</span>
+    </div>
+    <div class="req-meta">
+      🗓️ 期限：<b>${w.dueDate}</b>${overdue?' <b style="color:#c62828;">期限超過</b>':''}<br>
+      👤 依頼者：${esc(w.requester)}　／　⏰ 待機 ${w.waitingDays}日
+      ${urgent?'<br>🔔 <b style="color:#c62828;">秘書より催促：早めのご対応を</b>':''}</div>
+    <div class="req-actions">
+      ${MODE==='ceo'&&w.status==='pending'?`<button class="btn btn-approve btn-sm" onclick="doneWorkflow('${w.id}')">✓ 承認・捺印済みにする</button>`:''}
+      ${MODE==='staff'&&w.status==='pending'?`<button class="btn btn-ghost btn-sm" onclick="remindWorkflow('${w.id}')">🔔 社長に催促</button>`:''}
+    </div>
+  </div>`;
+}
+function doneWorkflow(wid){ const w=DB.workflows.find(x=>x.id===wid); if(!w)return; w.status='done'; save(); toast('✅ 処理済みにしました'); render(); }
+function remindWorkflow(wid){ const w=DB.workflows.find(x=>x.id===wid); if(!w)return; w.waitingDays++; save(); toast('🔔 社長に催促を送信しました'); render(); }
+function addWorkflow(){
+  const title=prompt('案件名（例：○○契約書 捺印）'); if(!title)return;
+  const type=confirm('捺印申請ですか？（キャンセル＝ワークフロー承認）')?'捺印申請':'ワークフロー承認';
+  const requester=prompt('依頼者名','')||'—';
+  const dueDate=prompt('期限（YYYY-MM-DD）',today())||today();
+  DB.workflows.unshift({id:id(),kind:'workflow',title:title.trim(),requester,type,dueDate,waitingDays:0,status:'pending'});
+  save(); toast('✅ 依頼しました'); render();
+}
+
+// =====================================================================
+//  請求書確認（モバイル＝カード）
+// =====================================================================
+function viewInvoice(){
+  const rows=DB.invoices.slice().sort((a,b)=>statusRank(a.status)-statusRank(b.status)||a.dueDate.localeCompare(b.dueDate));
+  const total=DB.invoices.filter(i=>i.status!=='confirmed').reduce((s,i)=>s+i.amount,0);
+  const addBtn = MODE==='staff' ? `<button class="btn btn-primary" onclick="addInvoice()" style="margin-bottom:14px;">＋ 請求書を登録</button>` : '';
+  return `<div class="page-title">🧾 請求書確認</div>
+    <div class="page-sub">未確認・要確認の請求書一覧。未確定の合計：<b>¥${total.toLocaleString()}</b></div>
+    ${addBtn}
+    ${rows.map(invCard).join('')}`;
+}
+function statusRank(s){ return {flagged:0,unconfirmed:1,confirmed:2}[s]??1; }
+function invCard(i){
+  const overdue = i.status!=='confirmed' && i.dueDate<today();
+  const stMap={unconfirmed:['st-pending','未確認'],flagged:['st-rejected','要確認'],confirmed:['st-approved','確認済']};
+  const st=stMap[i.status];
+  return `<div class="inv-card">
+    <div class="inv-top">
+      <span class="status-badge ${st[0]}" style="margin-left:0;">${st[1]}</span>
+      <span class="inv-vendor">${esc(i.vendor)}</span>
+    </div>
+    <div class="inv-amount">¥${i.amount.toLocaleString()}</div>
+    <div class="inv-meta">📋 ${esc(i.item)}<br>🗓️ 支払期日：${i.dueDate}${overdue?' <b style="color:#c62828;">超過</b>':''}</div>
+    ${i.note?`<div class="inv-warn">⚠ ${esc(i.note)}</div>`:''}
+    ${MODE==='ceo'?`<div class="req-actions">
+      ${i.status!=='confirmed'?`<button class="btn btn-approve btn-sm" onclick="confirmInvoice('${i.id}')">✓ 確認</button>`:''}
+      ${i.status==='unconfirmed'?`<button class="btn btn-reject btn-sm" onclick="flagInvoice('${i.id}')">要確認にする</button>`:''}
+    </div>`:''}
+  </div>`;
+}
+function confirmInvoice(iid){ const i=DB.invoices.find(x=>x.id===iid); if(!i)return; i.status='confirmed'; i.note=''; save(); toast('✅ 確認済みにしました'); render(); }
+function flagInvoice(iid){ const i=DB.invoices.find(x=>x.id===iid); if(!i)return; const r=prompt('要確認の理由',i.note||''); if(r===null)return; i.status='flagged'; i.note=r; save(); render(); }
+function addInvoice(){
+  const vendor=prompt('取引先名'); if(!vendor)return;
+  const item=prompt('内容・品目','')||'';
+  const amount=Number(prompt('金額（数字のみ）','0'))||0;
+  const dueDate=prompt('支払期日（YYYY-MM-DD）',today())||today();
+  DB.invoices.unshift({id:id(),kind:'invoice',vendor:vendor.trim(),item:item.trim(),amount,dueDate,status:'unconfirmed'});
+  save(); toast('✅ 登録しました'); render();
+}
+
+// =====================================================================
+//  ユーティリティ
+// =====================================================================
+function val(id){ const el=document.getElementById(id); return el?el.value:''; }
+function esc(s){ return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function today(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function nowStr(){ const d=new Date(); return today()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+function toast(msg,type){ const t=document.getElementById('toast'); t.textContent=msg; t.style.background= type==='err'?'#c62828':'#2e7d32'; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2600); }
+
+function tickClock(){
+  const d=new Date(); const w=['日','月','火','水','木','金','土'][d.getDay()];
+  const el=document.getElementById('clock'); if(!el) return;
+  el.innerHTML = `${d.getMonth()+1}/${d.getDate()}（${w}）<br>${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+setInterval(tickClock,1000); tickClock();
+
+render();
+</script>
+</body>
+</html>
