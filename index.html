@@ -270,18 +270,22 @@ function seedData() {
 }
 
 // ---- ストア ---------------------------------------------------------
+let _seq = 0;          // id() で使用。load() より前に初期化する必要がある（TDZ回避）
 let DB = load();
 let MODE = 'staff';
 let NAV = 'dashboard';
 let curType = 'meeting';
 
+// localStorage はブロックされている環境（会社端末・プライベートモード等）があるため
+// すべて try/catch で包み、使えない場合はメモリ上だけで動作させる
+function safeGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+function safeSet(k,v){ try { localStorage.setItem(k,v); } catch(e){ /* 保存不可でも続行 */ } }
 function load() {
-  try { const raw = localStorage.getItem(STORE_KEY); if (raw) return JSON.parse(raw); }
-  catch(e) { console.warn(e); }
+  const raw = safeGet(STORE_KEY);
+  if (raw) { try { return JSON.parse(raw); } catch(e) { /* 壊れていたら再生成 */ } }
   const d = seedData(); save(d); return d;
 }
-function save(d) { localStorage.setItem(STORE_KEY, JSON.stringify(d || DB)); }
-let _seq = 0;
+function save(d) { safeSet(STORE_KEY, JSON.stringify(d || DB)); }
 function id() { return 'x' + (_seq++).toString(36) + Math.floor(performance.now()).toString(36); }
 
 // ---- ナビ定義 -------------------------------------------------------
@@ -305,7 +309,10 @@ function pendingCounts() {
 // =====================================================================
 //  モード・ナビ
 // =====================================================================
-let ceoAuthed = sessionStorage.getItem('dekoboko_ceo_authed') === '1';
+function ssGet(k){ try { return sessionStorage.getItem(k); } catch(e){ return null; } }
+function ssSet(k,v){ try { sessionStorage.setItem(k,v); } catch(e){} }
+function ssDel(k){ try { sessionStorage.removeItem(k); } catch(e){} }
+let ceoAuthed = ssGet('dekoboko_ceo_authed') === '1';
 
 function applyMode(m){
   MODE=m;
@@ -326,14 +333,14 @@ function closePwModal(){ document.getElementById('pw-modal').classList.remove('s
 function submitPw(){
   const v=document.getElementById('pw-input').value;
   if(v===CEO_PASSWORD){
-    ceoAuthed=true; sessionStorage.setItem('dekoboko_ceo_authed','1');
+    ceoAuthed=true; ssSet('dekoboko_ceo_authed','1');
     closePwModal(); applyMode('ceo'); toast('🔓 社長モードに切り替えました');
   } else {
     document.getElementById('pw-error').style.display='block';
     document.getElementById('pw-input').value=''; document.getElementById('pw-input').focus();
   }
 }
-function lockCeo(){ ceoAuthed=false; sessionStorage.removeItem('dekoboko_ceo_authed'); applyMode('staff'); toast('🔒 社長モードをロックしました'); }
+function lockCeo(){ ceoAuthed=false; ssDel('dekoboko_ceo_authed'); applyMode('staff'); toast('🔒 社長モードをロックしました'); }
 
 function setNav(k){ NAV=k; window.scrollTo(0,0); render(); }
 
